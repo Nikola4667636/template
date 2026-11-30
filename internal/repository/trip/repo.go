@@ -14,10 +14,11 @@ var psql = sq.StatementBuilder.PlaceholderFormat(sq.Dollar)
 type TripRepository struct {
 	db           dbExecutor
 	queryTimeout time.Duration
+	staleAfter   time.Duration
 }
 
-func NewTripRepository(db dbExecutor, queryTimeout time.Duration) *TripRepository {
-	return &TripRepository{db: db, queryTimeout: queryTimeout}
+func NewTripRepository(db dbExecutor, queryTimeout, staleAfter time.Duration) *TripRepository {
+	return &TripRepository{db: db, queryTimeout: queryTimeout, staleAfter: staleAfter}
 }
 
 func (r *TripRepository) withTimeout(ctx context.Context) (context.Context, context.CancelFunc) {

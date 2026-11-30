@@ -19,15 +19,16 @@ type Coordinates struct {
 }
 
 type Trip struct {
-	ID         uuid.UUID
-	UserID     uuid.UUID
-	DriverID   uuid.UUID
-	Status     TripStatus
-	StartPoint Coordinates
-	EndPoint   Coordinates
-	Price      int64
-	StartedAt  time.Time
-	FinishedAt *time.Time
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	DriverID       uuid.UUID
+	Status         TripStatus
+	StartPoint     Coordinates
+	EndPoint       Coordinates
+	Price          int64
+	StartedAt      time.Time
+	FinishedAt     *time.Time
+	LastPositionAt *time.Time
 }
 
 func (t *Trip) Finish(at time.Time) error {

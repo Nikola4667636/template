@@ -20,3 +20,11 @@ type tripCreator interface {
 type tripFinisher interface {
 	Execute(ctx context.Context, id uuid.UUID) (*trip.Trip, error)
 }
+
+type positionCreator interface {
+	Execute(ctx context.Context, params trip.CreatePositionParams) (*trip.Position, error)
+}
+
+type positionCanceller interface {
+	Cancel(tripID uuid.UUID)
+}

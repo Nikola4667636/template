@@ -27,7 +27,7 @@ func (r *TripRepository) AddStatusHistory(ctx context.Context, tripID uuid.UUID,
 	}
 
 	if _, err := r.executor(ctx).Exec(ctx, query, args...); err != nil {
-		return fmt.Errorf("failed to insert status history: %w", err)
+		return withQuery(query, fmt.Errorf("failed to insert status history: %w", err))
 	}
 
 	return nil

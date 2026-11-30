@@ -30,21 +30,26 @@ const (
 	actionFinish
 	actionHealth
 	actionReady
+	actionPosition
+	actionListPositions
 )
 
 const (
-	tripPath           = "/api/v1/trips"
-	healthPath         = "/health"
-	invalidRequestCode = "invalid_request"
+	tripPath            = "/api/v1/trips"
+	healthPath          = "/health"
+	invalidRequestCode  = "invalid_request"
+	invalidTripIDDetail = "tripId: must be a valid UUID"
 )
 
 type handlers struct {
-	create *MocktripCreator
-	get    *MocktripGetter
-	finish *MocktripFinisher
-	health *Mockprobe
-	ready  *Mockprobe
-	logs   bytes.Buffer
+	create        *MocktripCreator
+	get           *MocktripGetter
+	finish        *MocktripFinisher
+	health        *Mockprobe
+	ready         *Mockprobe
+	position      *MockpositionCreator
+	listPositions *MockpositionLister
+	logs          bytes.Buffer
 }
 
 func newRouter(t *testing.T) (http.Handler, *handlers) {
@@ -52,14 +57,16 @@ func newRouter(t *testing.T) (http.Handler, *handlers) {
 	ctrl := gomock.NewController(t)
 	h := &handlers{
 		create: NewMocktripCreator(ctrl), get: NewMocktripGetter(ctrl), finish: NewMocktripFinisher(ctrl),
-		health: NewMockprobe(ctrl), ready: NewMockprobe(ctrl),
+		health: NewMockprobe(ctrl), ready: NewMockprobe(ctrl), position: NewMockpositionCreator(ctrl),
+		listPositions: NewMockpositionLister(ctrl),
 	}
 	logger := slog.New(slog.NewJSONHandler(&h.logs, nil))
 	metrics, err := middleware.NewHTTPMetrics(metricnoop.NewMeterProvider().Meter("test"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return transport.NewRouter(h.create, h.get, h.finish, h.health, h.ready, logger, tracenoop.NewTracerProvider(), metrics), h
+	return transport.NewRouter(h.create, h.get, h.finish, h.health, h.ready, h.position, h.listPositions,
+		logger, tracenoop.NewTracerProvider(), metrics), h
 }
 
 func TestRoutes(t *testing.T) {
@@ -76,6 +83,8 @@ func TestRoutes(t *testing.T) {
 		{name: "create with optional header", method: http.MethodPost, path: tripPath, action: actionCreate, key: true},
 		{name: "get", method: http.MethodGet, path: tripPath + "/" + id.String(), action: actionGet},
 		{name: "finish", method: http.MethodPost, path: tripPath + "/" + id.String() + "/finish", action: actionFinish},
+		{name: "create position", method: http.MethodPost, path: tripPath + "/" + id.String() + "/positions", action: actionPosition},
+		{name: "list positions", method: http.MethodGet, path: tripPath + "/" + id.String() + "/positions", action: actionListPositions},
 		{name: "health", method: http.MethodGet, path: healthPath, action: actionHealth},
 		{name: "ready", method: http.MethodGet, path: "/ready", action: actionReady},
 	}
@@ -114,6 +123,14 @@ func TestRoutes(t *testing.T) {
 				h.health.EXPECT().ServeHTTP(gomock.Any(), gomock.Any()).Do(respond)
 			case actionReady:
 				h.ready.EXPECT().ServeHTTP(gomock.Any(), gomock.Any()).Do(respond)
+			case actionPosition:
+				h.position.EXPECT().Handle(gomock.Any(), gomock.Any(), id).Do(
+					func(w http.ResponseWriter, r *http.Request, _ api.TripId) { respond(w, r) },
+				)
+			case actionListPositions:
+				h.listPositions.EXPECT().Handle(gomock.Any(), gomock.Any(), id).Do(
+					func(w http.ResponseWriter, r *http.Request, _ api.TripId) { respond(w, r) },
+				)
 			}
 			ctx := context.WithValue(t.Context(), routeContextKey{}, tt.name)
 			req := httptest.NewRequest(tt.method, tt.path, nil).WithContext(ctx)
@@ -144,11 +161,19 @@ func TestInvalidRoutes(t *testing.T) {
 	}{
 		{
 			name: "invalid get UUID", method: http.MethodGet, path: tripPath + "/not-a-uuid",
-			wantStatus: http.StatusBadRequest, wantCode: invalidRequestCode, wantDetail: "tripId: must be a valid UUID",
+			wantStatus: http.StatusBadRequest, wantCode: invalidRequestCode, wantDetail: invalidTripIDDetail,
 		},
 		{
 			name: "invalid finish UUID", method: http.MethodPost, path: tripPath + "/not-a-uuid/finish",
-			wantStatus: http.StatusBadRequest, wantCode: invalidRequestCode, wantDetail: "tripId: must be a valid UUID",
+			wantStatus: http.StatusBadRequest, wantCode: invalidRequestCode, wantDetail: invalidTripIDDetail,
+		},
+		{
+			name: "invalid position UUID", method: http.MethodPost, path: tripPath + "/not-a-uuid/positions",
+			wantStatus: http.StatusBadRequest, wantCode: invalidRequestCode, wantDetail: invalidTripIDDetail,
+		},
+		{
+			name: "invalid list positions UUID", method: http.MethodGet, path: tripPath + "/not-a-uuid/positions",
+			wantStatus: http.StatusBadRequest, wantCode: invalidRequestCode, wantDetail: invalidTripIDDetail,
 		},
 		{
 			name: "invalid optional header", method: http.MethodPost, path: tripPath, headers: []string{"not-a-uuid"},

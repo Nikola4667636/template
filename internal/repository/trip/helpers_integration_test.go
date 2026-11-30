@@ -107,7 +107,7 @@ func newTestDatabase(t *testing.T) *testDatabase {
 
 	return &testDatabase{
 		pool:         pool,
-		repo:         repository.NewTripRepository(pool, queryTimeout),
+		repo:         repository.NewTripRepository(pool, queryTimeout, time.Minute),
 		tx:           transaction.NewTxManager(pool, queryTimeout),
 		queryTimeout: queryTimeout,
 	}

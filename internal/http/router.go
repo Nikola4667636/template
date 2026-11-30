@@ -16,17 +16,20 @@ import (
 )
 
 type adapter struct {
-	create tripCreator
-	get    tripGetter
-	finish tripFinisher
-	health probe
-	ready  probe
+	create    tripCreator
+	get       tripGetter
+	finish    tripFinisher
+	health    probe
+	ready     probe
+	position  positionCreator
+	listTrPos positionLister
 }
 
 var _ api.ServerInterface = (*adapter)(nil)
 
-func NewRouter(create tripCreator, get tripGetter, finish tripFinisher, health, ready probe, logger *slog.Logger,
-	tracer trace.TracerProvider, metrics *middleware.HTTPMetrics,
+func NewRouter(create tripCreator, get tripGetter, finish tripFinisher,
+	health, ready probe, position positionCreator, listTrPos positionLister,
+	logger *slog.Logger, tracer trace.TracerProvider, metrics *middleware.HTTPMetrics,
 ) http.Handler {
 	router := chi.NewRouter()
 	router.NotFound(func(w http.ResponseWriter, r *http.Request) {
@@ -35,7 +38,10 @@ func NewRouter(create tripCreator, get tripGetter, finish tripFinisher, health, 
 	router.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
 		response.Problem(w, r, domainerror.New(http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed", "method is not allowed for this route"))
 	})
-	handler := api.HandlerWithOptions(&adapter{create: create, get: get, finish: finish, health: health, ready: ready}, api.ChiServerOptions{
+	handler := api.HandlerWithOptions(&adapter{
+		create: create, get: get, finish: finish, health: health, ready: ready,
+		position: position, listTrPos: listTrPos,
+	}, api.ChiServerOptions{
 		BaseRouter: router,
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			invalid := &trip.ValidationError{Field: "request", Reason: "has invalid parameters"}
@@ -75,4 +81,12 @@ func (a *adapter) Health(w http.ResponseWriter, r *http.Request) {
 
 func (a *adapter) Ready(w http.ResponseWriter, r *http.Request) {
 	a.ready.ServeHTTP(w, r)
+}
+
+func (a *adapter) CreateTripPosition(w http.ResponseWriter, r *http.Request, id api.TripId) {
+	a.position.Handle(w, r, id)
+}
+
+func (a *adapter) ListTripPositions(w http.ResponseWriter, r *http.Request, id api.TripId) {
+	a.listTrPos.Handle(w, r, id)
 }

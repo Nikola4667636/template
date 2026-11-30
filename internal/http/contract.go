@@ -22,3 +22,11 @@ type tripFinisher interface {
 type probe interface {
 	ServeHTTP(w http.ResponseWriter, r *http.Request)
 }
+
+type positionCreator interface {
+	Handle(w http.ResponseWriter, r *http.Request, id api.TripId)
+}
+
+type positionLister interface {
+	Handle(w http.ResponseWriter, r *http.Request, id api.TripId)
+}

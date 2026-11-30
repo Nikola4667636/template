@@ -3,15 +3,23 @@ package config_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Nikola4667636/template/internal/config"
 )
 
 const (
-	maxConnsVariable = "DATABASE_MAX_CONNS"
-	minConnsVariable = "DATABASE_MIN_CONNS"
-	endpointVariable = "OTEL_EXPORTER_OTLP_ENDPOINT"
-	resourceVariable = "OTEL_RESOURCE_ATTRIBUTES"
+	pushURLVariable       = "PUSH_HTTP_URL"
+	pushTimeoutVariable   = "PUSH_REQUEST_TIMEOUT"
+	checkIntervalVariable = "POSITION_CHECK_INTERVAL"
+	staleAfterVariable    = "POSITION_STALE_AFTER"
+	workersVariable       = "POSITION_WORKERS"
+	queueSizeVariable     = "POSITION_QUEUE_SIZE"
+	invalidValue          = "invalid"
+	maxConnsVariable      = "DATABASE_MAX_CONNS"
+	minConnsVariable      = "DATABASE_MIN_CONNS"
+	endpointVariable      = "OTEL_EXPORTER_OTLP_ENDPOINT"
+	resourceVariable      = "OTEL_RESOURCE_ATTRIBUTES"
 )
 
 func configure(t *testing.T) {
@@ -24,6 +32,9 @@ func configure(t *testing.T) {
 		"OTEL_SERVICE_NAME": "trip-service", endpointVariable: "http://localhost:4318",
 		"OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf", resourceVariable: "service.namespace=tripgo,deployment.environment=local",
 		"OTEL_TRACES_SAMPLER": "parentbased_always_on", "OTEL_TRACES_SAMPLER_ARG": "",
+		pushURLVariable: "http://localhost:8090", pushTimeoutVariable: "1s",
+		checkIntervalVariable: "30s", staleAfterVariable: "60s",
+		workersVariable: "4", queueSizeVariable: "100",
 	} {
 		t.Setenv(name, value)
 	}
@@ -37,6 +48,21 @@ func TestLoadConfig(t *testing.T) {
 	}
 	if cfg.DATABASE_MIN_CONNS != 0 || cfg.DATABASE_MAX_CONNS != 10 || cfg.OTEL_SERVICE_NAME != "trip-service" {
 		t.Errorf("configuration fields were not loaded: %+v", cfg)
+	}
+}
+
+func TestPositionConfigurationDefaults(t *testing.T) {
+	configure(t)
+	for _, key := range []string{checkIntervalVariable, staleAfterVariable, workersVariable, queueSizeVariable, pushTimeoutVariable} {
+		t.Setenv(key, "")
+	}
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.POSITION_CHECK_INTERVAL != 30*time.Second || cfg.POSITION_STALE_AFTER != time.Minute ||
+		cfg.POSITION_WORKERS != 4 || cfg.POSITION_QUEUE_SIZE != 100 || cfg.PUSH_REQUEST_TIMEOUT != time.Second {
+		t.Errorf("unexpected lab 3 defaults: %+v", cfg)
 	}
 }
 
@@ -56,8 +82,18 @@ func TestInvalidConfiguration(t *testing.T) {
 		{"negative minimum pool size", minConnsVariable, "-1"},
 		{"minimum exceeds maximum", minConnsVariable, "11"},
 		{"int32 overflow", maxConnsVariable, "2147483648"},
-		{"invalid duration", "DATABASE_QUERY_TIMEOUT", "invalid"},
+		{"invalid duration", "DATABASE_QUERY_TIMEOUT", invalidValue},
 		{"zero shutdown budget", "SHUTDOWN_TIMEOUT", "0s"},
+		{"missing push endpoint", pushURLVariable, ""},
+		{"relative push endpoint", pushURLVariable, "localhost:8090"},
+		{"invalid push endpoint scheme", pushURLVariable, "ftp://localhost"},
+		{"missing push host", pushURLVariable, "http:///push"},
+		{"invalid push timeout", pushTimeoutVariable, invalidValue},
+		{"zero push timeout", pushTimeoutVariable, "0s"},
+		{"zero check interval", checkIntervalVariable, "0s"},
+		{"negative stale interval", staleAfterVariable, "-1s"},
+		{"zero workers", workersVariable, "0"},
+		{"negative queue size", queueSizeVariable, "-1"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -85,7 +121,7 @@ func TestSamplers(t *testing.T) {
 			}
 		})
 	}
-	for _, ratio := range []string{"-0.1", "1.1", "NaN", "Inf", "invalid"} {
+	for _, ratio := range []string{"-0.1", "1.1", "NaN", "Inf", invalidValue} {
 		t.Run(ratio, func(t *testing.T) {
 			configure(t)
 			t.Setenv("OTEL_TRACES_SAMPLER", "traceidratio")

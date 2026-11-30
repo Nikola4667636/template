@@ -160,3 +160,75 @@ func (mr *MockprobeMockRecorder) ServeHTTP(w, r any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ServeHTTP", reflect.TypeOf((*Mockprobe)(nil).ServeHTTP), w, r)
 }
+
+// MockpositionCreator is a mock of positionCreator interface.
+type MockpositionCreator struct {
+	ctrl     *gomock.Controller
+	recorder *MockpositionCreatorMockRecorder
+	isgomock struct{}
+}
+
+// MockpositionCreatorMockRecorder is the mock recorder for MockpositionCreator.
+type MockpositionCreatorMockRecorder struct {
+	mock *MockpositionCreator
+}
+
+// NewMockpositionCreator creates a new mock instance.
+func NewMockpositionCreator(ctrl *gomock.Controller) *MockpositionCreator {
+	mock := &MockpositionCreator{ctrl: ctrl}
+	mock.recorder = &MockpositionCreatorMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockpositionCreator) EXPECT() *MockpositionCreatorMockRecorder {
+	return m.recorder
+}
+
+// Handle mocks base method.
+func (m *MockpositionCreator) Handle(w http.ResponseWriter, r *http.Request, id api.TripId) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "Handle", w, r, id)
+}
+
+// Handle indicates an expected call of Handle.
+func (mr *MockpositionCreatorMockRecorder) Handle(w, r, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Handle", reflect.TypeOf((*MockpositionCreator)(nil).Handle), w, r, id)
+}
+
+// MockpositionLister is a mock of positionLister interface.
+type MockpositionLister struct {
+	ctrl     *gomock.Controller
+	recorder *MockpositionListerMockRecorder
+	isgomock struct{}
+}
+
+// MockpositionListerMockRecorder is the mock recorder for MockpositionLister.
+type MockpositionListerMockRecorder struct {
+	mock *MockpositionLister
+}
+
+// NewMockpositionLister creates a new mock instance.
+func NewMockpositionLister(ctrl *gomock.Controller) *MockpositionLister {
+	mock := &MockpositionLister{ctrl: ctrl}
+	mock.recorder = &MockpositionListerMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockpositionLister) EXPECT() *MockpositionListerMockRecorder {
+	return m.recorder
+}
+
+// Handle mocks base method.
+func (m *MockpositionLister) Handle(w http.ResponseWriter, r *http.Request, id api.TripId) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "Handle", w, r, id)
+}
+
+// Handle indicates an expected call of Handle.
+func (mr *MockpositionListerMockRecorder) Handle(w, r, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Handle", reflect.TypeOf((*MockpositionLister)(nil).Handle), w, r, id)
+}

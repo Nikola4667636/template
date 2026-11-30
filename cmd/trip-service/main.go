@@ -14,7 +14,6 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		// Configuration may be unavailable, so fatal startup diagnostics use a bootstrap logger.
 		logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With(
 			"service", "trip-service", "trace_id", "", "span_id", "",
 		)

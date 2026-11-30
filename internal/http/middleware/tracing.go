@@ -40,7 +40,6 @@ func Tracing(provider trace.TracerProvider, routes chi.Routes) func(http.Handler
 		})
 		handler := otelhttp.NewHandler(guard, "http request",
 			otelhttp.WithTracerProvider(provider),
-			// Metrics are recorded separately after recovery, including panic responses.
 			otelhttp.WithMeterProvider(noop.NewMeterProvider()),
 			otelhttp.WithPropagators(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{})),
 			otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string {
@@ -59,7 +58,6 @@ func routePattern(routes chi.Routes, r *http.Request) string {
 	if routes.Match(ctx, r.Method, r.URL.Path) {
 		return ctx.RoutePattern()
 	}
-	// Preserve the route template for a known path with an unsupported method.
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		ctx.Reset()
 		if routes.Match(ctx, method, r.URL.Path) {

@@ -34,7 +34,6 @@ func Recover(logger *slog.Logger) func(http.Handler) http.Handler {
 					logger.ErrorContext(state.Request.Context(), "request failed", "op", state.Operation, "error", state.Err)
 				}
 				if abortResponse {
-					// net/http closes the connection without writing a second panic log.
 					panic(http.ErrAbortHandler)
 				}
 			}()

@@ -32,6 +32,7 @@ import (
 
 const (
 	getRoute          = "/api/v1/trips/{tripId}"
+	positionRoute     = "/api/v1/trips/{tripId}/positions"
 	httpDuration      = "http.server.request.duration"
 	httpActive        = "http.server.active_requests"
 	privateError      = "private database error"
@@ -43,15 +44,26 @@ const (
 
 func TestRequestObservability(t *testing.T) {
 	tests := []struct {
-		name   string
-		status int
-		err    error
-		panic  bool
+		name          string
+		status        int
+		err           error
+		panic         bool
+		position      bool
+		listPositions bool
 	}{
 		{name: "success", status: http.StatusOK},
 		{name: "domain error", status: http.StatusNotFound, err: trip.ErrTripNotFound},
 		{name: "internal error", status: http.StatusInternalServerError, err: errors.New(privateError)},
 		{name: "recovered panic", status: http.StatusInternalServerError, panic: true},
+		{name: "position success", status: http.StatusCreated, position: true},
+		{name: "position not found", status: http.StatusNotFound, err: trip.ErrTripNotFound, position: true},
+		{name: "position trip completed", status: http.StatusConflict, err: trip.ErrTripCompleted, position: true},
+		{name: "position internal error", status: http.StatusInternalServerError, err: errors.New(privateError), position: true},
+		{name: "position recovered panic", status: http.StatusInternalServerError, panic: true, position: true},
+		{name: "list positions success", status: http.StatusOK, listPositions: true},
+		{name: "list positions not found", status: http.StatusNotFound, err: trip.ErrTripNotFound, listPositions: true},
+		{name: "list positions internal error", status: http.StatusInternalServerError, err: errors.New(privateError), listPositions: true},
+		{name: "list positions recovered panic", status: http.StatusInternalServerError, panic: true, listPositions: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -71,8 +83,25 @@ func TestRequestObservability(t *testing.T) {
 				t.Fatal(err)
 			}
 			getter := NewMocktripGetter(ctrl)
+			position := NewMockpositionCreator(ctrl)
+			listPositions := NewMockpositionLister(ctrl)
 			id := uuid.UUID{1}
-			getter.EXPECT().Handle(gomock.Any(), gomock.Any(), id).Do(func(w http.ResponseWriter, r *http.Request, _ api.TripId) {
+			method, route := http.MethodGet, getRoute
+			path := tripPath + "/" + id.String()
+			var handlerCall *gomock.Call
+			switch {
+			case tt.position:
+				method, route = http.MethodPost, positionRoute
+				path += "/positions"
+				handlerCall = position.EXPECT().Handle(gomock.Any(), gomock.Any(), id)
+			case tt.listPositions:
+				route = positionRoute
+				path += "/positions"
+				handlerCall = listPositions.EXPECT().Handle(gomock.Any(), gomock.Any(), id)
+			default:
+				handlerCall = getter.EXPECT().Handle(gomock.Any(), gomock.Any(), id)
+			}
+			handlerCall.Do(func(w http.ResponseWriter, r *http.Request, _ api.TripId) {
 				if active := activeRequests(t, reader); active != 1 {
 					t.Errorf("active requests inside handler = %d, want 1", active)
 				}
@@ -86,8 +115,8 @@ func TestRequestObservability(t *testing.T) {
 				w.WriteHeader(tt.status)
 			})
 			router := transport.NewRouter(NewMocktripCreator(ctrl), getter, NewMocktripFinisher(ctrl),
-				NewMockprobe(ctrl), NewMockprobe(ctrl), logger, traces, metrics)
-			req := httptest.NewRequest(http.MethodGet, tripPath+"/"+id.String(), strings.NewReader("private body"))
+				NewMockprobe(ctrl), NewMockprobe(ctrl), position, listPositions, logger, traces, metrics)
+			req := httptest.NewRequest(method, path, strings.NewReader("private body"))
 			req.Header.Set("traceparent", parentTraceHeader)
 			recorder := httptest.NewRecorder()
 			router.ServeHTTP(recorder, req)
@@ -108,7 +137,7 @@ func TestRequestObservability(t *testing.T) {
 					t.Error("internal failure details are missing from the log")
 				}
 			}
-			if entry["msg"] != "request handled" || entry["route"] != getRoute || entry["level"] != wantLevel ||
+			if entry["msg"] != "request handled" || entry["route"] != route || entry["level"] != wantLevel ||
 				entry["status"] != float64(tt.status) || entry["trace_id"] != parentTraceID || entry["duration_ms"] == nil {
 				t.Errorf("incorrect request log: %+v", entry)
 			}
@@ -118,8 +147,8 @@ func TestRequestObservability(t *testing.T) {
 			if tt.panic && !strings.Contains(entry["error"].(string), "goroutine") {
 				t.Error("panic log has no stack trace")
 			}
-			assertHTTPSpan(t, exporter.GetSpans(), entry, tt.status)
-			assertHTTPMetrics(t, reader, tt.status)
+			assertHTTPSpan(t, exporter.GetSpans(), entry, tt.status, method, route)
+			assertHTTPMetrics(t, reader, tt.status, method, route)
 		})
 	}
 }
@@ -159,7 +188,7 @@ func TestPanicAfterResponseStarted(t *testing.T) {
 				panic(privateError)
 			})
 			router := transport.NewRouter(NewMocktripCreator(ctrl), getter, NewMocktripFinisher(ctrl),
-				NewMockprobe(ctrl), NewMockprobe(ctrl), logger, traces, metrics)
+				NewMockprobe(ctrl), NewMockprobe(ctrl), NewMockpositionCreator(ctrl), NewMockpositionLister(ctrl), logger, traces, metrics)
 			req := httptest.NewRequest(http.MethodGet, tripPath+"/"+id.String(), nil)
 			req.Header.Set("traceparent", parentTraceHeader)
 			recorder := httptest.NewRecorder()
@@ -188,13 +217,13 @@ func TestPanicAfterResponseStarted(t *testing.T) {
 				t.Errorf("panic log lost its level, actual status, error or stack: %+v", entry)
 			}
 			spans := exporter.GetSpans()
-			assertHTTPSpan(t, spans, entry, http.StatusOK)
+			assertHTTPSpan(t, spans, entry, http.StatusOK, http.MethodGet, getRoute)
 			attrs := attribute.NewSet(spans[0].Attributes...)
 			errorType, _ := attrs.Value("error.type")
 			if spans[0].Status.Code != codes.Error || errorType.AsString() != "panic" {
 				t.Errorf("panic span was not marked as an error: status=%+v attrs=%+v", spans[0].Status, attrs)
 			}
-			assertHTTPMetrics(t, reader, http.StatusOK)
+			assertHTTPMetrics(t, reader, http.StatusOK, http.MethodGet, getRoute)
 		})
 	}
 }
@@ -233,7 +262,7 @@ func TestPanicAfterFlushedResponseAbortsConnection(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	router := transport.NewRouter(NewMocktripCreator(ctrl), getter, NewMocktripFinisher(ctrl),
-		health, NewMockprobe(ctrl), logger, traces, metrics)
+		health, NewMockprobe(ctrl), NewMockpositionCreator(ctrl), NewMockpositionLister(ctrl), logger, traces, metrics)
 	done := make(chan struct{})
 	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == path {
@@ -276,8 +305,8 @@ func TestPanicAfterFlushedResponseAbortsConnection(t *testing.T) {
 	if entry["level"] != errorLogLevel || !strings.Contains(details, privateError) || !strings.Contains(details, "goroutine") {
 		t.Errorf("aborted response has no single ERROR log with panic details and stack: %+v", entry)
 	}
-	assertHTTPSpan(t, exporter.GetSpans(), entry, http.StatusOK)
-	assertHTTPMetrics(t, reader, http.StatusOK)
+	assertHTTPSpan(t, exporter.GetSpans(), entry, http.StatusOK, http.MethodGet, getRoute)
+	assertHTTPMetrics(t, reader, http.StatusOK, http.MethodGet, getRoute)
 	healthReq, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+healthPath, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -292,13 +321,13 @@ func TestPanicAfterFlushedResponseAbortsConnection(t *testing.T) {
 	}
 }
 
-func assertHTTPSpan(t *testing.T, spans tracetest.SpanStubs, entry map[string]any, status int) {
+func assertHTTPSpan(t *testing.T, spans tracetest.SpanStubs, entry map[string]any, status int, method, route string) {
 	t.Helper()
 	if len(spans) != 1 {
 		t.Fatalf("HTTP span count = %d, want 1", len(spans))
 	}
 	span := spans[0]
-	if span.Name != http.MethodGet+" "+getRoute || span.Parent.SpanID().String() != parentSpanID ||
+	if span.Name != method+" "+route || span.Parent.SpanID().String() != parentSpanID ||
 		span.SpanContext.TraceID().String() != parentTraceID || entry["span_id"] != span.SpanContext.SpanID().String() {
 		t.Errorf("incorrect span identity or name: %+v", span)
 	}
@@ -331,7 +360,7 @@ func activeRequests(t *testing.T, reader *sdkmetric.ManualReader) int64 {
 	return active
 }
 
-func assertHTTPMetrics(t *testing.T, reader *sdkmetric.ManualReader, status int) {
+func assertHTTPMetrics(t *testing.T, reader *sdkmetric.ManualReader, status int, method, route string) {
 	t.Helper()
 	if active := activeRequests(t, reader); active != 0 {
 		t.Errorf("active requests after response = %d, want zero", active)
@@ -351,10 +380,10 @@ func assertHTTPMetrics(t *testing.T, reader *sdkmetric.ManualReader, status int)
 			if metric.Unit != "s" || len(points) != 1 || points[0].Count != 1 {
 				t.Fatalf("incorrect HTTP histogram: %+v", metric)
 			}
-			route, _ := points[0].Attributes.Value("http.route")
-			method, _ := points[0].Attributes.Value("http.request.method")
+			routeValue, _ := points[0].Attributes.Value("http.route")
+			methodValue, _ := points[0].Attributes.Value("http.request.method")
 			code, _ := points[0].Attributes.Value("http.response.status_code")
-			if route.AsString() != getRoute || method.AsString() != http.MethodGet || code.AsInt64() != int64(status) {
+			if routeValue.AsString() != route || methodValue.AsString() != method || code.AsInt64() != int64(status) {
 				t.Errorf("incorrect HTTP metric labels: %+v", points[0].Attributes)
 			}
 		}

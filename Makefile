@@ -29,7 +29,7 @@ migrate:
 generate:
 	go tool oapi-codegen \
 		-generate types,chi-server \
-		-include-operation-ids createTrip,getTrip,finishTrip,health,ready \
+		-include-operation-ids createTrip,getTrip,finishTrip,health,ready,createTripPosition,listTripPositions \
 		-package api \
 		-o "$(API_PATH)" \
 		contracts/openapi/trip-service.openapi.yaml

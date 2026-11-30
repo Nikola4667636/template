@@ -14,7 +14,7 @@ import (
 var tripColumns = []string{
 	"id", "user_id", "driver_id", "status",
 	"start_latitude", "start_longitude", "end_latitude", "end_longitude",
-	"price", "started_at", "finished_at",
+	"price", "started_at", "finished_at", "last_position_at",
 }
 
 func (r *TripRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Trip, error) {
@@ -43,9 +43,9 @@ func (r *TripRepository) fetchByID(ctx context.Context, id uuid.UUID, forUpdate 
 	trip, err := scanTrip(r.executor(ctx).QueryRow(ctx, query, args...))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, fmt.Errorf("get trip by id: %w", domain.ErrTripNotFound)
+			return nil, withQuery(query, fmt.Errorf("get trip by id: %w", domain.ErrTripNotFound))
 		}
-		return nil, fmt.Errorf("failed to get trip: %w", err)
+		return nil, withQuery(query, fmt.Errorf("failed to get trip: %w", err))
 	}
 
 	return trip, nil

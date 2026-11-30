@@ -13,7 +13,6 @@ import (
 
 type contextKey struct{}
 
-// State belongs to one request. Completion hooks run after request recovery.
 type State struct {
 	Request     *http.Request
 	Writer      chimiddleware.WrapResponseWriter

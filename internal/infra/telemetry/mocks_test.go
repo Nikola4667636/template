@@ -134,3 +134,78 @@ func (mr *MocktripFinisherMockRecorder) Execute(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Execute", reflect.TypeOf((*MocktripFinisher)(nil).Execute), ctx, id)
 }
+
+// MockpositionCreator is a mock of positionCreator interface.
+type MockpositionCreator struct {
+	ctrl     *gomock.Controller
+	recorder *MockpositionCreatorMockRecorder
+	isgomock struct{}
+}
+
+// MockpositionCreatorMockRecorder is the mock recorder for MockpositionCreator.
+type MockpositionCreatorMockRecorder struct {
+	mock *MockpositionCreator
+}
+
+// NewMockpositionCreator creates a new mock instance.
+func NewMockpositionCreator(ctrl *gomock.Controller) *MockpositionCreator {
+	mock := &MockpositionCreator{ctrl: ctrl}
+	mock.recorder = &MockpositionCreatorMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockpositionCreator) EXPECT() *MockpositionCreatorMockRecorder {
+	return m.recorder
+}
+
+// Execute mocks base method.
+func (m *MockpositionCreator) Execute(ctx context.Context, params trip.CreatePositionParams) (*trip.Position, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Execute", ctx, params)
+	ret0, _ := ret[0].(*trip.Position)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Execute indicates an expected call of Execute.
+func (mr *MockpositionCreatorMockRecorder) Execute(ctx, params any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Execute", reflect.TypeOf((*MockpositionCreator)(nil).Execute), ctx, params)
+}
+
+// MockpositionCanceller is a mock of positionCanceller interface.
+type MockpositionCanceller struct {
+	ctrl     *gomock.Controller
+	recorder *MockpositionCancellerMockRecorder
+	isgomock struct{}
+}
+
+// MockpositionCancellerMockRecorder is the mock recorder for MockpositionCanceller.
+type MockpositionCancellerMockRecorder struct {
+	mock *MockpositionCanceller
+}
+
+// NewMockpositionCanceller creates a new mock instance.
+func NewMockpositionCanceller(ctrl *gomock.Controller) *MockpositionCanceller {
+	mock := &MockpositionCanceller{ctrl: ctrl}
+	mock.recorder = &MockpositionCancellerMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockpositionCanceller) EXPECT() *MockpositionCancellerMockRecorder {
+	return m.recorder
+}
+
+// Cancel mocks base method.
+func (m *MockpositionCanceller) Cancel(tripID uuid.UUID) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "Cancel", tripID)
+}
+
+// Cancel indicates an expected call of Cancel.
+func (mr *MockpositionCancellerMockRecorder) Cancel(tripID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Cancel", reflect.TypeOf((*MockpositionCanceller)(nil).Cancel), tripID)
+}

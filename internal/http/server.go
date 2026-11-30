@@ -25,6 +25,7 @@ func NewServer(cfg *config.Config, handler http.Handler, logger *slog.Logger) *S
 			ReadHeaderTimeout: cfg.HTTP_READ_HEADER_TIMEOUT,
 			WriteTimeout:      cfg.HTTP_WRITE_TIMEOUT,
 			IdleTimeout:       cfg.HTTP_IDLE_TIMEOUT,
+			ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
 		},
 		logger: logger,
 	}

@@ -29,7 +29,6 @@ func (p CreateTripParams) Validate() error {
 }
 
 func validateCoordinates(field string, point Coordinates) error {
-	// Inclusive comparisons also reject NaN, which does not belong to either range.
 	if !(point.Latitude >= -90 && point.Latitude <= 90) {
 		return &ValidationError{
 			Field:  field + ".latitude",

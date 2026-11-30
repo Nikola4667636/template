@@ -1,4 +1,4 @@
 schema_version = 1
-lab = 2
-components = ["postgres", "observability"]
+lab = 3
+components = ["postgres", "observability", "push"]
 

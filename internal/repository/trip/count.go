@@ -19,7 +19,7 @@ func (r *TripRepository) CountActive(ctx context.Context) (int64, error) {
 	}
 	var count int64
 	if err := r.executor(ctx).QueryRow(ctx, query, args...).Scan(&count); err != nil {
-		return 0, fmt.Errorf("count active trips: %w", err)
+		return 0, withQuery(query, fmt.Errorf("count active trips: %w", err))
 	}
 	return count, nil
 }

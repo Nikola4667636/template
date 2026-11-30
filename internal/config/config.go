@@ -20,6 +20,10 @@ type Config struct {
 	HTTP_READ_HEADER_TIMEOUT time.Duration `env:"HTTP_READ_HEADER_TIMEOUT"`
 	HTTP_WRITE_TIMEOUT       time.Duration `env:"HTTP_WRITE_TIMEOUT"`
 	HTTP_IDLE_TIMEOUT        time.Duration `env:"HTTP_IDLE_TIMEOUT"`
+	POSITION_STALE_AFTER     time.Duration `env:"POSITION_STALE_AFTER" default:"60s"`
+	PUSH_HTTP_URL            string        `env:"PUSH_HTTP_URL"`
+	PUSH_REQUEST_TIMEOUT     time.Duration `env:"PUSH_REQUEST_TIMEOUT" default:"1s"`
+	PUSH_TCP_KEEPALIVE       time.Duration `env:"PUSH_TCP_KEEPALIVE" default:"30s"`
 
 	LOG_LEVEL                  string        `env:"LOG_LEVEL"`
 	SHUTDOWN_TIMEOUT           time.Duration `env:"SHUTDOWN_TIMEOUT"`
@@ -36,6 +40,10 @@ type Config struct {
 	OTEL_RESOURCE_ATTRIBUTES    string `env:"OTEL_RESOURCE_ATTRIBUTES"`
 	OTEL_TRACES_SAMPLER         string `env:"OTEL_TRACES_SAMPLER"`
 	OTEL_TRACES_SAMPLER_ARG     string `env:"OTEL_TRACES_SAMPLER_ARG" optional:"true"`
+
+	POSITION_CHECK_INTERVAL time.Duration `env:"POSITION_CHECK_INTERVAL" default:"30s"`
+	POSITION_WORKERS        int           `env:"POSITION_WORKERS" default:"4"`
+	POSITION_QUEUE_SIZE     int           `env:"POSITION_QUEUE_SIZE" default:"100"`
 }
 
 var durationType = reflect.TypeOf(time.Duration(0))
@@ -56,6 +64,9 @@ func LoadConfig() (*Config, error) {
 		}
 
 		raw, err := getEnv(key)
+		if fallback := field.Tag.Get("default"); err != nil && fallback != "" {
+			raw, err = fallback, nil
+		}
 		if field.Tag.Get("optional") == "true" {
 			raw, err = os.Getenv(key), nil
 		}
@@ -115,6 +126,16 @@ func validateConfig(conf *Config) error {
 	if err := level.UnmarshalText([]byte(conf.LOG_LEVEL)); err != nil {
 		return fmt.Errorf("invalid LOG_LEVEL: %w", err)
 	}
+
+	pushURL, err := url.Parse(conf.PUSH_HTTP_URL)
+	if err != nil {
+		return fmt.Errorf("invalid PUSH_HTTP_URL: %w", err)
+	}
+	if pushURL.Hostname() == "" ||
+		(pushURL.Scheme != "http" && pushURL.Scheme != "https") {
+		return fmt.Errorf("PUSH_HTTP_URL must be an http or https URL with a host")
+	}
+
 	return validateTelemetry(conf)
 }
 

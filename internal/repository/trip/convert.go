@@ -16,7 +16,7 @@ func scanTrip(row pgx.Row) (*domain.Trip, error) {
 		&t.ID, &t.UserID, &t.DriverID, &status,
 		&t.StartPoint.Latitude, &t.StartPoint.Longitude,
 		&t.EndPoint.Latitude, &t.EndPoint.Longitude,
-		&t.Price, &t.StartedAt, &t.FinishedAt,
+		&t.Price, &t.StartedAt, &t.FinishedAt, &t.LastPositionAt,
 	)
 	if err != nil {
 		return nil, err
@@ -28,6 +28,9 @@ func scanTrip(row pgx.Row) (*domain.Trip, error) {
 		v := t.FinishedAt.UTC()
 		t.FinishedAt = &v
 	}
-
+	if t.LastPositionAt != nil {
+		val := t.LastPositionAt.UTC()
+		t.LastPositionAt = &val
+	}
 	return &t, nil
 }

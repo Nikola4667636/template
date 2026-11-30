@@ -19,8 +19,9 @@ func ToAPI(value *domain.Trip) api.Trip {
 			Latitude:  value.EndPoint.Latitude,
 			Longitude: value.EndPoint.Longitude,
 		},
-		Price:      value.Price,
-		StartedAt:  value.StartedAt,
-		FinishedAt: value.FinishedAt,
+		Price:          value.Price,
+		StartedAt:      value.StartedAt,
+		FinishedAt:     value.FinishedAt,
+		LastPositionAt: value.LastPositionAt,
 	}
 }

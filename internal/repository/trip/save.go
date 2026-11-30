@@ -40,9 +40,9 @@ func (r *TripRepository) Create(ctx context.Context, trip *domain.Trip) error {
 	if _, err := r.executor(ctx).Exec(ctx, query, args...); err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation && pgErr.ConstraintName == driverActiveUniqueIndex {
-			return fmt.Errorf("create trip: %w", domain.ErrDriverBusy)
+			return withQuery(query, fmt.Errorf("create trip: %w", domain.ErrDriverBusy))
 		}
-		return fmt.Errorf("failed to insert trip: %w", err)
+		return withQuery(query, fmt.Errorf("failed to insert trip: %w", err))
 	}
 
 	return nil
@@ -64,10 +64,10 @@ func (r *TripRepository) UpdateState(ctx context.Context, trip *domain.Trip) err
 
 	tag, err := r.executor(ctx).Exec(ctx, query, args...)
 	if err != nil {
-		return fmt.Errorf("failed to update trip state: %w", err)
+		return withQuery(query, fmt.Errorf("failed to update trip state: %w", err))
 	}
 	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("update trip state: %w", domain.ErrTripNotFound)
+		return withQuery(query, fmt.Errorf("update trip state: %w", domain.ErrTripNotFound))
 	}
 	return nil
 }
