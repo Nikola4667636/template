@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -122,7 +123,7 @@ func (p *WorkerPool) Cancel(tripID uuid.UUID) {
 	delete(p.pending, tripID)
 }
 
-func (p *WorkerPool) process(ctx context.Context, queuedTask *task) (taskStatus, error) {
+func (p *WorkerPool) process(ctx context.Context, queuedTask *task) (status taskStatus, err error) {
 	options := []trace.SpanStartOption{
 		trace.WithNewRoot(),
 		trace.WithSpanKind(trace.SpanKindConsumer),
@@ -133,6 +134,22 @@ func (p *WorkerPool) process(ctx context.Context, queuedTask *task) (taskStatus,
 	}
 	ctx, span := p.telemetry.tracer.Start(ctx, "positions.request", options...)
 	defer span.End()
+	var startedAt time.Time
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("panic during position task: %v", recovered)
+			status = taskStatus{Status: StatusError}
+			p.telemetry.recordResult(ctx, StatusError)
+			if !startedAt.IsZero() {
+				p.telemetry.recordDuration(ctx, time.Since(startedAt), StatusError)
+			}
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "position task panicked")
+			span.SetAttributes(attribute.String("result", StatusError))
+			p.logger.ErrorContext(ctx, "position task panicked", "trip_id", queuedTask.trip.ID,
+				"error", err, "stack", string(debug.Stack()))
+		}
+	}()
 
 	p.mu.Lock()
 	actual := p.pending[queuedTask.trip.ID] == queuedTask
@@ -146,10 +163,10 @@ func (p *WorkerPool) process(ctx context.Context, queuedTask *task) (taskStatus,
 
 	requestCtx, cancel := context.WithTimeout(ctx, p.requestTimeout)
 	defer cancel()
-	startedAt := time.Now()
+	startedAt = time.Now()
 	p.activeWorkers.Add(1)
-	err := p.push.RequestPosition(requestCtx, queuedTask.trip.ID, queuedTask.trip.DriverID)
-	p.activeWorkers.Add(-1)
+	defer p.activeWorkers.Add(-1)
+	err = p.push.RequestPosition(requestCtx, queuedTask.trip.ID, queuedTask.trip.DriverID)
 
 	result := StatusSuccess
 	if err != nil {
