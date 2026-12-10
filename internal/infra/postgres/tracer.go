@@ -100,7 +100,7 @@ func collection(sql string) string {
 		if (strings.EqualFold(word, "FROM") || strings.EqualFold(word, "INTO") || strings.EqualFold(word, "UPDATE")) && i+1 < len(words) {
 			table := strings.Trim(words[i+1], "\"")
 			// Only schema tables become metric labels; arbitrary SQL never increases cardinality.
-			if table == "trips" || table == "trip_status_history" || table == "trip_positions" {
+			if table == "trips" || table == "trip_status_history" || table == "trip_positions" || table == "processed_commands" {
 				return table
 			}
 		}

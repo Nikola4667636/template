@@ -18,7 +18,7 @@ test:
 	go tool cover -func=coverage.out
 
 test-integration:
-	go test -race -count=2 -tags=integration ./internal/repository/... ./internal/infra/...
+	go test -race -count=2 -tags=integration ./internal/repository/... ./internal/infra/... ./internal/gateway/...
 
 run:
 	go run "$(TARGET_FILE)"
@@ -34,6 +34,7 @@ generate:
 		-o "$(API_PATH)" \
 		contracts/openapi/trip-service.openapi.yaml
 		go generate ./...
+	sh scripts/generate-proto.sh
 
 lint:
 	golangci-lint run ./...

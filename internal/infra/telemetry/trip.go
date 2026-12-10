@@ -57,9 +57,13 @@ func (o *CreateObserver) Execute(ctx context.Context, params trip.CreateTripPara
 	if err != nil {
 		return nil, err
 	}
-	o.metrics.created.Add(ctx, 1)
-	o.metrics.logger.InfoContext(ctx, "trip created", "trip_id", created.ID)
+	o.metrics.RecordCreated(ctx, created)
 	return created, nil
+}
+
+func (m *TripMetrics) RecordCreated(ctx context.Context, created *trip.Trip) {
+	m.created.Add(ctx, 1)
+	m.logger.InfoContext(ctx, "trip created", "trip_id", created.ID)
 }
 
 type FinishObserver struct {

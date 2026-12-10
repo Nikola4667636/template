@@ -20,6 +20,7 @@ const (
 	minConnsVariable      = "DATABASE_MIN_CONNS"
 	endpointVariable      = "OTEL_EXPORTER_OTLP_ENDPOINT"
 	resourceVariable      = "OTEL_RESOURCE_ATTRIBUTES"
+	brokersVariable       = "BROKER_BROKERS"
 )
 
 func configure(t *testing.T) {
@@ -32,6 +33,7 @@ func configure(t *testing.T) {
 		"OTEL_SERVICE_NAME": "trip-service", endpointVariable: "http://localhost:4318",
 		"OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf", resourceVariable: "service.namespace=tripgo,deployment.environment=local",
 		"OTEL_TRACES_SAMPLER": "parentbased_always_on", "OTEL_TRACES_SAMPLER_ARG": "",
+		"PUSH_GRPC_ADDR": "localhost:9095", "PUSH_TRANSPORT": "http", brokersVariable: "localhost:19092",
 		pushURLVariable: "http://localhost:8090", pushTimeoutVariable: "1s",
 		checkIntervalVariable: "30s", staleAfterVariable: "60s",
 		workersVariable: "4", queueSizeVariable: "100",
@@ -66,6 +68,21 @@ func TestPositionConfigurationDefaults(t *testing.T) {
 	}
 }
 
+func TestLab4Configuration(t *testing.T) {
+	configure(t)
+	t.Setenv("PUSH_TRANSPORT", "")
+	t.Setenv("GRPC_ADDR", "")
+	t.Setenv("CONSUMER_WORKERS", "")
+	t.Setenv("SUBSCRIBER_BUFFER_SIZE", "")
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PUSH_TRANSPORT != "grpc" || cfg.GRPC_ADDR != ":9091" || cfg.CONSUMER_WORKERS != 4 || cfg.SUBSCRIBER_BUFFER_SIZE != 100 {
+		t.Errorf("unexpected lab 4 defaults: %+v", cfg)
+	}
+}
+
 func TestInvalidConfiguration(t *testing.T) {
 	tests := []struct{ name, key, value string }{
 		{"missing endpoint", endpointVariable, ""},
@@ -94,6 +111,12 @@ func TestInvalidConfiguration(t *testing.T) {
 		{"negative stale interval", staleAfterVariable, "-1s"},
 		{"zero workers", workersVariable, "0"},
 		{"negative queue size", queueSizeVariable, "-1"},
+		{"unknown push transport", "PUSH_TRANSPORT", "tcp"},
+		{"missing brokers", brokersVariable, ""},
+		{"empty broker address", brokersVariable, "localhost:19092,"},
+		{"zero broker timeout", "BROKER_REQUEST_TIMEOUT", "0s"},
+		{"zero consumer workers", "CONSUMER_WORKERS", "0"},
+		{"zero subscriber buffer", "SUBSCRIBER_BUFFER_SIZE", "0"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -103,6 +126,15 @@ func TestInvalidConfiguration(t *testing.T) {
 				t.Errorf("accepted invalid %s", tt.key)
 			}
 		})
+	}
+}
+
+func TestGRPCPushRequiresAddress(t *testing.T) {
+	configure(t)
+	t.Setenv("PUSH_TRANSPORT", "grpc")
+	t.Setenv("PUSH_GRPC_ADDR", "")
+	if _, err := config.LoadConfig(); err == nil || !strings.Contains(err.Error(), "PUSH_GRPC_ADDR") {
+		t.Fatalf("error = %v", err)
 	}
 }
 
